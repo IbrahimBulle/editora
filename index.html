@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Paper — PDF editor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+      :root {
+        --ink: #182521;
+        --muted: #71807a;
+        --line: #e4e9e5;
+        --paper: #fff;
+        --bg: #f5f7f5;
+        --green: #176b52;
+        --mint: #e5f1eb;
+        --shadow: 0 8px 32px #16251e14;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        border: 0;
+        color: inherit;
+      }
+      .top {
+        height: 66px;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        padding: 0 28px;
+        gap: 20px;
+        position: sticky;
+        top: 0;
+        z-index: 5;
+      }
+      .brand {
+        font-weight: 750;
+        font-size: 19px;
+        letter-spacing: -0.6px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .logo {
+        background: var(--green);
+        color: #fff;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+      }
+      .topnote {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .grow {
+        flex: 1;
+      }
+      .btn {
+        padding: 9px 14px;
+        border-radius: 9px;
+        background: #f0f3f0;
+        font-weight: 600;
+      }
+      .btn:hover {
+        background: #e7ece8;
+      }
+      .primary {
+        background: var(--green);
+        color: #fff;
+      }
+      .primary:hover {
+        background: #10553f;
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 236px minmax(400px, 1fr) 270px;
+        min-height: calc(100vh - 66px);
+      }
+      aside {
+        background: #fff;
+        padding: 22px 16px;
+        border-right: 1px solid var(--line);
+      }
+      .right {
+        border-right: 0;
+        border-left: 1px solid var(--line);
+      }
+      .label {
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 1.2px;
+        color: #89958f;
+        text-transform: uppercase;
+        margin: 0 10px 12px;
+      }
+      .tool {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 11px 12px;
+        background: transparent;
+        border-radius: 10px;
+        margin: 3px 0;
+        font-weight: 600;
+      }
+      .tool:hover,
+      .tool.active {
+        background: var(--mint);
+        color: var(--green);
+      }
+      .ico {
+        width: 20px;
+        text-align: center;
+        font-size: 17px;
+      }
+      .hint {
+        margin: 22px 8px 0;
+        background: #f5f8f5;
+        padding: 14px;
+        border-radius: 12px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .hint b {
+        color: var(--ink);
+        display: block;
+        margin-bottom: 5px;
+      }
+      .center {
+        padding: 24px 28px;
+        min-width: 0;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0 auto 17px;
+        max-width: 900px;
+      }
+      .bar .btn {
+        padding: 7px 11px;
+      }
+      .pages {
+        font-size: 12px;
+        color: var(--muted);
+        margin-left: auto;
+      }
+      .stage {
+        min-height: 70vh;
+        background: #e9edea;
+        border: 1px solid #e0e5e1;
+        border-radius: 14px;
+        padding: 28px;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        overflow: auto;
+      }
+      .welcome {
+        margin: auto;
+        text-align: center;
+        max-width: 430px;
+      }
+      .uploadmark {
+        font-size: 40px;
+        background: #e8f2eb;
+        width: 78px;
+        height: 78px;
+        border-radius: 24px;
+        display: grid;
+        place-items: center;
+        margin: 0 auto 18px;
+      }
+      .welcome h1 {
+        font-size: 25px;
+        letter-spacing: -0.8px;
+        margin: 0 0 8px;
+      }
+      .welcome p {
+        color: var(--muted);
+        margin: 0 auto 20px;
+        max-width: 360px;
+      }
+      .drop {
+        border: 1.5px dashed #b7c7bd;
+        background: #fafffb;
+        padding: 32px 22px;
+        border-radius: 14px;
+        cursor: pointer;
+      }
+      .drop:hover {
+        border-color: var(--green);
+      }
+      .drop small {
+        display: block;
+        margin-top: 8px;
+        color: var(--muted);
+      }
+      #file {
+        display: none;
+      }
+      .pageWrap {
+        position: relative;
+        background: white;
+        box-shadow: var(--shadow);
+        height: max-content;
+        line-height: 0;
+        max-width: 100%;
+      }
+      canvas {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      .editcanvas {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .editlayer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .textItem {
+        position: absolute;
+        white-space: pre;
+        line-height: 1;
+        transform-origin: left top;
+        pointer-events: auto;
+        cursor: text;
+        color: transparent;
+        user-select: text;
+      }
+      .textItem:hover {
+        outline: 1px solid #2b9a6d66;
+        background: #34a87713;
+      }
+      .textItem.selected {
+        outline: 2px solid #21845d;
+        background: #2c9b701c;
+      }
+      .scanText {
+        position: absolute;
+        pointer-events: none;
+        color: transparent;
+        white-space: pre;
+      }
+      .emptytip {
+        text-align: center;
+        color: var(--muted);
+        padding: 18px;
+      }
+      .right .section {
+        padding: 18px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .right h3 {
+        font-size: 13px;
+        margin: 0 0 12px;
+      }
+      .right p {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .field {
+        margin: 10px 0;
+      }
+      .field label {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+        margin-bottom: 5px;
+      }
+      .field input,
+      .field select {
+        width: 100%;
+        padding: 8px 9px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font: inherit;
+        background: #fff;
+      }
+      .colorline {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .swatch {
+        width: 26px;
+        height: 26px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 0;
+      }
+      .status {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #1e2b25;
+        color: white;
+        padding: 9px 15px;
+        border-radius: 999px;
+        font-size: 12px;
+        box-shadow: var(--shadow);
+        display: none;
+        z-index: 9;
+      }
+      .thumb {
+        color: #89958f;
+        font-size: 12px;
+        margin: 28px 10px 8px;
+      }
+      .mobile {
+        display: none;
+      }
+      @media (max-width: 950px) {
+        .layout {
+          grid-template-columns: 190px 1fr;
+        }
+        .right {
+          display: none;
+        }
+      }
+      @media (max-width: 650px) {
+        .top {
+          padding: 0 13px;
+          gap: 8px;
+        }
+        .topnote {
+          display: none;
+        }
+        .layout {
+          display: block;
+        }
+        .layout > aside {
+          display: none;
+        }
+        .center {
+          padding: 12px;
+        }
+        .stage {
+          padding: 10px;
+          min-height: 75vh;
+        }
+        .top .btn {
+          padding: 8px;
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="logo">P</span>paper<span
+          style="color: #89958f; font-weight: 450"
+        >
+          / PDF editor</span
+        >
+      </div>
+      <div class="topnote">Private by design · files stay on this device</div>
+      <div class="grow"></div>
+      <button class="btn" id="openBtn">Open PDF</button
+      ><button class="btn primary" id="downloadBtn" disabled>
+        Download PDF
+      </button>
+    </header>
+    <div class="layout">
+      <aside>
+        <div class="label">EDIT TOOLS</div>
+        <button class="tool active" data-mode="select">
+          <span class="ico">⌖</span>Select & edit text</button
+        >
+        <div class="label" style="margin-top: 27px">DOCUMENT</div>
+        <button class="tool" id="ocrBtn">
+          <span class="ico">◉</span>Recognize logo & scanned text</button
+        ><button class="tool" id="undoBtn">
+          <span class="ico">↶</span>Undo last change
+        </button>
+        <div class="hint">
+            <b>Editing tip</b>Click the text itself. Logo and scanned text are
+            recognized automatically when the page opens.
+        </div>
+      </aside>
+      <main class="center">
+        <div class="bar">
+          <button class="btn" id="prev">←</button
+          ><span id="pageNum">Page —</span
+          ><button class="btn" id="next">→</button
+          ><button class="btn" id="zoomOut">−</button
+          ><span id="zoomLabel">100%</span
+          ><button class="btn" id="zoomIn">+</button
+          ><span class="pages" id="docInfo">No document open</span>
+        </div>
+        <div class="stage" id="stage">
+          <div class="welcome">
+            <div class="uploadmark">▤</div>
+            <h1>Your PDF, ready to edit</h1>
+            <p>
+              Select text, recognize scanned pages, edit words, and save your
+              document. Everything runs in your browser.
+            </p>
+            <div class="drop" id="drop">
+              <button class="btn primary">Choose a PDF</button
+              ><small>or drop a PDF here · no account, uploads, or fees</small>
+            </div>
+          </div>
+        </div>
+      </main>
+      <aside class="right">
+        <div class="section">
+          <h3>Selection</h3>
+          <p id="selectionHint">
+            Choose a document, then click text to edit it.
+          </p>
+          <div id="props" style="display: none">
+            <div class="field">
+              <label>Text</label
+              ><textarea
+                id="textValue"
+                rows="4"
+                style="
+                  width: 100%;
+                  border: 1px solid var(--line);
+                  border-radius: 8px;
+                  padding: 9px;
+                  font: inherit;
+                  resize: vertical;
+                "
+              ></textarea>
+            </div>
+            <div class="field">
+              <label>Font size</label
+              ><input id="fontSize" type="number" min="5" max="96" step="0.01" value="12" />
+            </div>
+            <div class="field">
+              <label>Text color</label>
+              <div class="colorline">
+                <input
+                  class="swatch"
+                  id="textColor"
+                  type="color"
+                  value="#222222"
+                /><span style="font-size: 11px; color: var(--muted)"
+                  >Approximate original color</span
+                >
+              </div>
+            </div>
+            <button
+              class="btn primary"
+              id="applyBtn"
+              style="width: 100%; margin-top: 8px"
+            >
+              Apply edit
+            </button>
+          </div>
+        </div>
+        <div class="section">
+          <h3>Page</h3>
+          <p id="pageInfo">Open a PDF to get started.</p>
+        </div>
+        <div class="section">
+          <h3>About editing</h3>
+          <p>
+            Original pages are preserved as a sharp page image in the exported
+            PDF, with your edits placed on top. Text edits cover the old text
+            area; complex backgrounds may need manual touch-up.
+          </p>
+        </div>
+      </aside>
+    </div>
+    <input id="file" type="file" accept="application/pdf,.pdf" />
+    <div class="status" id="status"></div>
+    <script>
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const $ = (s) => document.querySelector(s);
+      const PAGE_CACHE_LIMIT = 4;
+      let pdf = null,
+        bytes = null,
+        page = 1,
+        scale = 1,
+        mode = "select",
+        selected = null,
+        selectedEditIndex = -1,
+        edits = [],
+        ocrPages = {},
+        ocrLoading = {},
+        renderToken = 0,
+        loadToken = 0,
+        currentOverlay = null,
+        currentBase = null,
+        currentFit = 1,
+        ocrTimer = null,
+        resizeTimer = null;
+      const textCache = new Map(),
+        pageCache = new Map();
+      function say(t, ms = 2800) {
+        const el = $("#status");
+        el.textContent = t;
+        el.style.display = "block";
+        clearTimeout(window.st);
+        window.st = setTimeout(() => (el.style.display = "none"), ms);
+      }
+      function fontFamily(name) {
+        return /mono|courier/i.test(name)
+          ? "Courier"
+          : /serif|times/i.test(name)
+            ? "TimesRoman"
+            : "Helvetica";
+      }
+      function fontString(ed, size) {
+        const family =
+          ed.family === "Courier"
+            ? '"Courier New", Courier, monospace'
+            : ed.family === "TimesRoman"
+              ? '"Times New Roman", Times, serif'
+              : "Helvetica, Arial, sans-serif";
+        return `${ed.italic ? "italic " : ""}${ed.bold ? "700 " : "400 "}${Math.max(1, size)}px ${family}`;
+      }
+      // Read the page pixels once, then sample text colors from that copy.
+      function makeSampler(canvas) {
+        let data = null;
+        try {
+          data = canvas
+            .getContext("2d", { willReadFrequently: true })
+            .getImageData(0, 0, canvas.width, canvas.height).data;
+        } catch (e) {
+          data = null;
+        }
+        const W = canvas.width,
+          H = canvas.height,
+          memo = new Map();
+        return function sample(x, y, w, h, fontName = "") {
+          const style = {
+            color: "#222222",
+            background: "#ffffff",
+            family: fontFamily(fontName),
+            bold: /bold|black|semibold|heavy/i.test(fontName),
+            italic: /italic|oblique/i.test(fontName),
+          };
+          if (!data) return style;
+          const key = `${Math.round(x)},${Math.round(y)},${Math.round(w)},${Math.round(h)},${fontName}`;
+          const hit = memo.get(key);
+          if (hit) return hit;
+          const left = Math.max(0, Math.floor(x) - 3),
+            top = Math.max(0, Math.floor(y) - 3);
+          if (left >= W || top >= H) return style;
+          const width = Math.max(1, Math.min(W - left, Math.ceil(w) + 6)),
+            height = Math.max(1, Math.min(H - top, Math.ceil(h) + 6));
+          const background = new Map();
+          for (let py = 0; py < height; py++)
+            for (let px = 0; px < width; px++) {
+              if (px > 2 && px < width - 3 && py > 2 && py < height - 3)
+                continue;
+              const i = ((top + py) * W + (left + px)) * 4;
+              if (data[i + 3] < 80) continue;
+              const k = [data[i] >> 3, data[i + 1] >> 3, data[i + 2] >> 3].join(
+                ",",
+              );
+              background.set(k, (background.get(k) || 0) + 1);
+            }
+          const bgKey =
+              [...background.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ||
+              "31,31,31",
+            bg = bgKey.split(",").map((v) => Number(v) * 8 + 4),
+            ink = new Map();
+          for (let py = 0; py < height; py++)
+            for (let px = 0; px < width; px++) {
+              const i = ((top + py) * W + (left + px)) * 4;
+              if (data[i + 3] < 100) continue;
+              const distance = Math.hypot(
+                data[i] - bg[0],
+                data[i + 1] - bg[1],
+                data[i + 2] - bg[2],
+              );
+              if (distance < 65) continue;
+              const k = [data[i] >> 3, data[i + 1] >> 3, data[i + 2] >> 3].join(
+                ",",
+              );
+              ink.set(k, (ink.get(k) || 0) + 1);
+            }
+          // Use the darkest strong ink shade, not the most common edge pixel.
+          const ranked = [...ink.entries()].sort((a, b) => b[1] - a[1]),
+            room = (k) => {
+              const v = k.split(",").map((n) => Number(n) * 8 + 4);
+              return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2];
+            };
+          const inkKey = ranked.length
+            ? ranked
+                .filter(([, count]) => count >= ranked[0][1] * 0.2)
+                .slice(0, 10)
+                .sort((a, b) => room(a[0]) - room(b[0]))[0][0]
+            : "4,4,4";
+          const toHex = (values) =>
+            "#" +
+            values
+              .map((n) =>
+                Math.max(0, Math.min(255, n))
+                  .toString(16)
+                  .padStart(2, "0"),
+              )
+              .join("");
+          style.color = toHex(
+            inkKey.split(",").map((v) => Number(v) * 8 + 4),
+          );
+          style.background = toHex(bg);
+          if (memo.size < 4000) memo.set(key, style);
+          return style;
+        };
+      }
+      function parseHexColor(hex) {
+        const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+        if (!m) return [255, 255, 255];
+        const n = parseInt(m[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      // Put back page strokes (rules, underlines, table lines) that cross the edit area.
+      function keepStrokes(ctx, source, x, y, w, h, bg) {
+        if (!source || w < 4 || h < 4) return;
+        if (
+          source.width !== ctx.canvas.width ||
+          source.height !== ctx.canvas.height
+        )
+          return;
+        let data;
+        try {
+          data = source
+            .getContext("2d", { willReadFrequently: true })
+            .getImageData(x, y, w, h).data;
+        } catch (e) {
+          return;
+        }
+        const paper = parseHexColor(bg),
+          isStroke = (i) =>
+            Math.hypot(
+              data[i] - paper[0],
+              data[i + 1] - paper[1],
+              data[i + 2] - paper[2],
+            ) > 40;
+        const copyRow = (py) =>
+          ctx.drawImage(source, x, y + py, w, 1, x, y + py, w, 1);
+        const copyCol = (px) =>
+          ctx.drawImage(source, x + px, y, 1, h, x + px, y, 1, h);
+        for (let py = 0; py < h; py++) {
+          let n = 0;
+          for (let px = 0; px < w; px++) if (isStroke((py * w + px) * 4)) n++;
+          if (n >= w * 0.9) {
+            copyRow(py);
+            if (py > 0) copyRow(py - 1);
+            if (py < h - 1) copyRow(py + 1);
+          }
+        }
+        for (let px = 0; px < w; px++) {
+          let n = 0;
+          for (let py = 0; py < h; py++) if (isStroke((py * w + px) * 4)) n++;
+          if (n >= h * 0.9) {
+            copyCol(px);
+            if (px > 0) copyCol(px - 1);
+            if (px < w - 1) copyCol(px + 1);
+          }
+        }
+      }
+      // Paint edits on their own canvas so a change never re-renders the page.
+      function paintEdits(ctx, pageEdits, targetScale, source) {
+        const pageWidth = ctx.canvas.width;
+        for (const ed of pageEdits) {
+          const k = targetScale / (ed.pageScale || targetScale),
+            x = ed.x * k,
+            y = ed.y * k,
+            lines = String(ed.text ?? "").split("\n"),
+            size = (ed.size || ed.h) * k,
+            lineHeight = size * 1.2;
+          ctx.font = fontString(ed, size);
+          const natural = Math.max(
+            1,
+            ...lines.map((line) => ctx.measureText(line).width),
+          );
+          const boxW = Math.min(
+            Math.max(ed.w * k, natural),
+            Math.max(1, pageWidth - x),
+          );
+          const boxH = Math.max(ed.h * k, lines.length * lineHeight),
+            bx = Math.max(0, Math.round(x)),
+            by = Math.max(0, Math.round(y)),
+            bw = Math.min(Math.round(boxW), ctx.canvas.width - bx),
+            bh = Math.min(Math.round(boxH), ctx.canvas.height - by),
+            bg = ed.bg || "#ffffff";
+          ctx.fillStyle = bg;
+          ctx.fillRect(bx, by, Math.max(1, bw), Math.max(1, bh));
+          keepStrokes(ctx, source, bx, by, bw, bh, bg);
+          if (!ed.text) continue;
+          ctx.textBaseline = "alphabetic";
+          ctx.fillStyle = ed.color || "#222222";
+          const baseline = (ed.baseline || ed.y + ed.h) * k;
+          lines.forEach((line, i) => {
+            if (line) ctx.fillText(line, x, baseline + i * lineHeight);
+          });
+        }
+      }
+      function repaintEdits() {
+        if (!currentOverlay) return;
+        const ctx = currentOverlay.getContext("2d");
+        ctx.clearRect(0, 0, currentOverlay.width, currentOverlay.height);
+        paintEdits(
+          ctx,
+          edits.filter((e) => e.page === page),
+          currentFit,
+          currentBase,
+        );
+      }
+      // Get the real font name and weight from pdf.js, when it is available.
+      function resolveFont(p, fontName) {
+        try {
+          const f = p.commonObjs.get(fontName);
+          if (f)
+            return {
+              name: f.name || fontName,
+              bold: !!(f.bold || f.black),
+              italic: !!f.italic,
+            };
+        } catch (e) {}
+        return { name: fontName, bold: false, italic: false };
+      }
+      async function renderPage(p, v) {
+        const c = document.createElement("canvas");
+        c.width = Math.ceil(v.width);
+        c.height = Math.ceil(v.height);
+        c.style.width = v.width + "px";
+        c.style.height = v.height + "px";
+        await p.render({
+          canvasContext: c.getContext("2d", { willReadFrequently: true }),
+          viewport: v,
+        }).promise;
+        return c;
+      }
+      $("#openBtn").onclick = () => $("#file").click();
+      $("#drop").onclick = () => $("#file").click();
+      $("#file").onchange = (e) => {
+        let f = e.target.files[0];
+        e.target.value = "";
+        if (f) loadFile(f);
+      };
+      ["dragover", "dragenter"].forEach((x) =>
+        $("#stage").addEventListener(x, (e) => {
+          e.preventDefault();
+          $("#stage").style.outline = "2px dashed #176b52";
+        }),
+      );
+      ["drop", "dragleave"].forEach((x) =>
+        $("#stage").addEventListener(x, (e) => {
+          e.preventDefault();
+          $("#stage").style.outline = "";
+          if (x === "drop" && e.dataTransfer.files[0])
+            loadFile(e.dataTransfer.files[0]);
+        }),
+      );
+      async function loadFile(f) {
+        const looksPdf =
+          /\.pdf$/i.test(f.name || "") || f.type === "application/pdf";
+        if (!looksPdf) return say("That file is not a PDF. Choose a PDF file.");
+        if (!window.pdfjsLib) return say("PDF engine did not load. Check your internet connection.");
+        const myLoad = ++loadToken;
+        say("Opening " + f.name + "…", 10000);
+        try {
+          const nextBytes = await f.arrayBuffer();
+          const nextPdf = await pdfjsLib.getDocument({ data: nextBytes.slice(0) })
+            .promise;
+          if (myLoad !== loadToken) {
+            try {
+              nextPdf.destroy();
+            } catch (e) {}
+            return;
+          }
+          if (pdf) {
+            try {
+              pdf.destroy();
+            } catch (e) {}
+          }
+          pdf = nextPdf;
+          bytes = nextBytes;
+          page = 1;
+          edits = [];
+          ocrPages = {};
+          ocrLoading = {};
+          selected = null;
+          selectedEditIndex = -1;
+          textCache.clear();
+          pageCache.clear();
+          currentOverlay = null;
+          currentBase = null;
+          $("#props").style.display = "none";
+          $("#selectionHint").style.display = "block";
+          await draw();
+          if (myLoad !== loadToken) return;
+          if (!document.querySelector(".pageWrap")) await draw();
+          $("#downloadBtn").disabled = false;
+          $("#docInfo").textContent = f.name;
+          $("#selectionHint").textContent =
+            "Click a line of text on the page to edit it.";
+          say("PDF opened on this device");
+        } catch (e) {
+          console.error(e);
+          say("Could not open that file. Try another PDF.");
+        }
+      }
+      async function draw() {
+        if (!pdf) return;
+        const token = ++renderToken;
+        try {
+          const stage = $("#stage"),
+            p = await pdf.getPage(page);
+          if (token !== renderToken) return;
+          const base = p.getViewport({ scale: 1 }),
+            fit = Math.min(
+              scale * 1.25,
+              Math.max(0.2, (stage.clientWidth - 58) / base.width),
+            ),
+            v = p.getViewport({ scale: fit }),
+            key = page + "@" + fit.toFixed(4);
+          let c = pageCache.get(key);
+          if (c) {
+            pageCache.delete(key);
+            pageCache.set(key, c);
+          } else {
+            c = await renderPage(p, v);
+            if (token !== renderToken) return;
+            pageCache.set(key, c);
+            while (pageCache.size > PAGE_CACHE_LIMIT)
+              pageCache.delete(pageCache.keys().next().value);
+          }
+          let wrap = document.createElement("div");
+          wrap.className = "pageWrap";
+          wrap.style.width = v.width + "px";
+          wrap.style.height = v.height + "px";
+          wrap.dataset.scale = fit;
+          wrap.append(c);
+          currentBase = c;
+          const overlay = document.createElement("canvas");
+          overlay.className = "editcanvas";
+          overlay.width = c.width;
+          overlay.height = c.height;
+          overlay.style.width = v.width + "px";
+          overlay.style.height = v.height + "px";
+          wrap.append(overlay);
+          currentOverlay = overlay;
+          currentFit = fit;
+          repaintEdits();
+          let layer = document.createElement("div");
+          layer.className = "editlayer";
+          layer.style.pointerEvents = "auto";
+          wrap.append(layer);
+          let tc = textCache.get(page);
+          if (!tc) {
+            tc = await p.getTextContent();
+            if (token !== renderToken) return;
+            textCache.set(page, tc);
+          }
+          const ocr = ocrPages[page];
+          let items = (tc.items || []).filter((i) => i.str && i.str.trim()),
+            sample = makeSampler(c);
+          for (const it of items) {
+            const tr = pdfjsLib.Util.transform(v.transform, it.transform),
+              h = Math.hypot(tr[2], tr[3]);
+            let d = document.createElement("div");
+            d.className = "textItem";
+            d.textContent = it.str;
+            d.title = "Click to select: " + it.str;
+            d.style.left = tr[4] + "px";
+            d.style.top = tr[5] - h * 1.08 + "px";
+            d.style.width = Math.max(it.width * v.scale, 12) + "px";
+            d.style.height = Math.max(h * 1.22, 12) + "px";
+            d.style.fontSize = h + "px";
+            d.dataset.text = it.str;
+            d.dataset.x = tr[4];
+            d.dataset.y = tr[5] - h * 1.08;
+            d.dataset.h = h;
+            d.dataset.w = Math.max(it.width * v.scale, 12);
+            const font = resolveFont(p, it.fontName),
+              style = sample(tr[4], tr[5] - h, d.dataset.w, h, font.name);
+            d.dataset.color = style.color;
+            d.dataset.background = style.background;
+            d.dataset.family = style.family;
+            d.dataset.bold = style.bold || font.bold;
+            d.dataset.italic = style.italic || font.italic;
+            d.dataset.pdfFont = font.name || it.fontName || "";
+            d.dataset.baseline = tr[5];
+            d.onclick = (e) => {
+              e.stopPropagation();
+              if (mode === "select") select(d);
+            };
+            layer.append(d);
+          }
+          if (ocr) {
+            const ratio = v.width / ocr.canvasWidth;
+            for (const word of ocr.words || []) {
+              if (!word.text.trim() || word.confidence < 25) continue;
+              const b = document.createElement("div");
+              b.className = "textItem";
+              b.textContent = word.text;
+              b.dataset.text = word.text;
+              b.dataset.x = word.bbox.x0 * ratio;
+              b.dataset.y = word.bbox.y0 * ratio;
+              b.dataset.w = (word.bbox.x1 - word.bbox.x0) * ratio;
+              b.dataset.h = (word.bbox.y1 - word.bbox.y0) * ratio;
+              const style = sample(
+                Number(b.dataset.x),
+                Number(b.dataset.y),
+                Number(b.dataset.w),
+                Number(b.dataset.h),
+              );
+              b.dataset.color = style.color;
+              b.dataset.background = style.background;
+              b.dataset.family = style.family;
+              b.dataset.bold = style.bold;
+              b.dataset.italic = style.italic;
+              b.dataset.ocr = "true";
+              b.dataset.baseline = Number(b.dataset.y) + Number(b.dataset.h);
+              const real = [
+                ...layer.querySelectorAll('.textItem:not([data-ocr="true"])'),
+              ];
+              const centreX = Number(b.dataset.x) + Number(b.dataset.w) / 2,
+                centreY = Number(b.dataset.y) + Number(b.dataset.h) / 2;
+              // A real text line wins over a recognized copy of the same text.
+              if (
+                real.some((el) => {
+                  const x0 = Number(el.dataset.x),
+                    y0 = Number(el.dataset.y);
+                  return (
+                    centreX >= x0 - 2 &&
+                    centreX <= x0 + Number(el.dataset.w) + 2 &&
+                    centreY >= y0 - 2 &&
+                    centreY <= y0 + Number(el.dataset.h) + 2
+                  );
+                })
+              )
+                continue;
+              const nearest = real
+                .map((el) => {
+                  const dx =
+                      Number(el.dataset.x) +
+                      Number(el.dataset.w) / 2 -
+                      (Number(b.dataset.x) + Number(b.dataset.w) / 2),
+                    dy =
+                      Number(el.dataset.y) +
+                      Number(el.dataset.h) / 2 -
+                      (Number(b.dataset.y) + Number(b.dataset.h) / 2);
+                  return { el, distance: Math.hypot(dx, dy) };
+                })
+                .sort((a, z) => a.distance - z.distance)[0]?.el;
+              if (nearest) {
+                b.dataset.pdfFont = nearest.dataset.pdfFont || "";
+                b.dataset.family = nearest.dataset.family || b.dataset.family;
+                b.dataset.bold = nearest.dataset.bold || "false";
+                b.dataset.italic = nearest.dataset.italic || "false";
+              }
+              b.style.cssText += `left:${b.dataset.x}px;top:${Number(b.dataset.y) - 2}px;width:${b.dataset.w}px;height:${Number(b.dataset.h) + 4}px;font-size:${b.dataset.h}px`;
+              b.onclick = (e) => {
+                e.stopPropagation();
+                if (mode === "select") select(b);
+              };
+              layer.append(b);
+            }
+          }
+          layer.onclick = (e) => {
+            const r = wrap.getBoundingClientRect(),
+              x = e.clientX - r.left,
+              y = e.clientY - r.top;
+            const candidates = [...layer.querySelectorAll(".textItem")]
+              .map((el) => ({
+                el,
+                dx: x - Number(el.dataset.x),
+                dy: y - Number(el.dataset.y),
+                w: Number(el.dataset.w),
+                h: Number(el.dataset.h),
+              }))
+              .filter(
+                (b) =>
+                  b.dx >= -10 &&
+                  b.dx <= b.w + 10 &&
+                  b.dy >= -8 &&
+                  b.dy <= b.h + 8,
+              )
+              .sort((a, b) => Math.abs(a.dy) - Math.abs(b.dy));
+            if (candidates.length) select(candidates[0].el);
+          };
+          if (token !== renderToken) return;
+          stage.replaceChildren(wrap);
+          $("#pageNum").textContent = `Page ${page} / ${pdf.numPages}`;
+          $("#pageInfo").textContent = `${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"} · ${Math.round(v.width)} × ${Math.round(v.height)} px`;
+          $("#zoomLabel").textContent = Math.round(scale * 100) + "%";
+          $("#prev").disabled = page <= 1;
+          $("#next").disabled = page >= pdf.numPages;
+          // Only pages without any text need automatic recognition.
+          if (!ocrPages[page] && !ocrLoading[page] && !items.length)
+            scheduleOcr(page);
+        } catch (e) {
+          // A newer draw or a closed file cancels this one: that is not an error.
+          if (e && /cancel/i.test((e && e.name) || "")) return;
+          console.error(e);
+          say("Could not draw that page. Try the next page or open the file again.");
+        }
+      }
+      function select(d) {
+        selected = d;
+        const viewScale = Number(d.closest(".pageWrap").dataset.scale) || 1;
+        selectedEditIndex = edits.findIndex(
+          (ed) =>
+            ed.page === page &&
+            Math.abs(ed.x / (ed.pageScale || 1) - Number(d.dataset.x) / viewScale) < 2 &&
+            Math.abs(ed.y / (ed.pageScale || 1) - Number(d.dataset.y) / viewScale) < 2,
+        );
+        const current = selectedEditIndex >= 0 ? edits[selectedEditIndex] : d.dataset;
+        document
+          .querySelectorAll(".textItem")
+          .forEach((x) => x.classList.toggle("selected", x === d));
+        $("#selectionHint").style.display = "none";
+        $("#props").style.display = "block";
+        $("#textValue").value = current.text || d.dataset.text;
+        $("#fontSize").value = Number(current.size) || Number(d.dataset.h).toFixed(2);
+        $("#textColor").value = /^#[0-9a-f]{6}$/i.test(current.color || "")
+          ? current.color
+          : "#222222";
+      }
+      $("#applyBtn").onclick = () => {
+        if (!selected || !selected.dataset) return;
+        const x = +selected.dataset.x,
+          y = +selected.dataset.y,
+          w = +selected.dataset.w,
+          h = +selected.dataset.h;
+        const nextEdit = {
+          page,
+          x,
+          y,
+          w,
+          h,
+          text: $("#textValue").value,
+          size: +$("#fontSize").value,
+          color: $("#textColor").value,
+          bg: selected.dataset.background || "#ffffff",
+          family: selected.dataset.family || "Helvetica",
+          bold: selected.dataset.bold === "true",
+          italic: selected.dataset.italic === "true",
+          pdfFont: selected.dataset.pdfFont || "",
+          baseline: Number(selected.dataset.baseline) || y + h,
+          pageScale: Number(selected.closest(".pageWrap").dataset.scale) || 1,
+        };
+        if (selectedEditIndex >= 0) edits[selectedEditIndex] = nextEdit;
+        else edits.push(nextEdit);
+        selected.classList.remove("selected");
+        $("#props").style.display = "none";
+        $("#selectionHint").style.display = "block";
+        $("#selectionHint").textContent =
+          "Edit applied. Download when you are ready.";
+        selected = null;
+        selectedEditIndex = -1;
+        repaintEdits();
+      };
+      $("#prev").onclick = () => {
+        if (pdf && page > 1) {
+          page--;
+          draw();
+        }
+      };
+      $("#next").onclick = () => {
+        if (pdf && page < pdf.numPages) {
+          page++;
+          draw();
+        }
+      };
+      $("#zoomIn").onclick = () => {
+        if (!pdf) return;
+        scale = Math.min(2, Math.round((scale + 0.1) * 10) / 10);
+        draw();
+      };
+      $("#zoomOut").onclick = () => {
+        if (!pdf) return;
+        scale = Math.max(0.5, Math.round((scale - 0.1) * 10) / 10);
+        draw();
+      };
+      $("#undoBtn").onclick = () => {
+        if (edits.length) {
+          edits.pop();
+          if (pdf) repaintEdits();
+          say("Last edit undone");
+        } else say("There is no edit to undo");
+      };
+      let ocrWorker = null,
+        ocrWorkerLoading = null;
+      async function getOcrWorker() {
+        if (typeof Tesseract.createWorker !== "function") return null;
+        if (ocrWorker) return ocrWorker;
+        if (!ocrWorkerLoading)
+          ocrWorkerLoading = Tesseract.createWorker("eng")
+            .then((w) => (ocrWorker = w))
+            .catch((e) => {
+              ocrWorkerLoading = null;
+              throw e;
+            });
+        return ocrWorkerLoading;
+      }
+      function extractWords(data) {
+        if (Array.isArray(data.words) && data.words.length) return data.words;
+        const out = [];
+        for (const block of data.blocks || [])
+          for (const para of block.paragraphs || [])
+            for (const line of para.lines || [])
+              for (const word of line.words || [])
+                if (word.text) out.push(word);
+        return out;
+      }
+      function scheduleOcr(pageNumber) {
+        clearTimeout(ocrTimer);
+        ocrTimer = setTimeout(() => {
+          if (
+            pdf &&
+            page === pageNumber &&
+            !ocrPages[pageNumber] &&
+            !ocrLoading[pageNumber]
+          )
+            recognizePage(pageNumber, false);
+        }, 1400);
+      }
+      async function recognizePage(pageNumber, notify = true) {
+        if (!pdf || ocrLoading[pageNumber]) return;
+        ocrLoading[pageNumber] = true;
+        try {
+          const p = await pdf.getPage(pageNumber),
+            v = p.getViewport({ scale: 2 }),
+            c = await renderPage(p, v);
+          let data;
+          const worker = await getOcrWorker();
+          if (worker) data = (await worker.recognize(c)).data;
+          else data = (await Tesseract.recognize(c, "eng")).data;
+          ocrPages[pageNumber] = {
+            words: extractWords(data),
+            canvasWidth: c.width,
+          };
+          if (pageNumber === page) await draw();
+          if (notify) say("Extra text found. Click a recognized word to edit it.");
+        } catch (e) {
+          console.error(e);
+          if (notify)
+            say("Text recognition could not finish. Check your internet connection and try again.");
+        } finally {
+          delete ocrLoading[pageNumber];
+        }
+      }
+      $("#ocrBtn").onclick = () => {
+        if (!pdf) return say("Open a PDF first");
+        if (ocrLoading[page]) return say("Text recognition is already running for this page");
+        if (ocrPages[page]) delete ocrPages[page];
+        recognizePage(page, true);
+      };
+      $("#downloadBtn").onclick = async () => {
+        if (!pdf) return;
+        const btn = $("#downloadBtn");
+        btn.disabled = true;
+        try {
+          const out = await PDFLib.PDFDocument.create(),
+            total = pdf.numPages;
+          for (let n = 1; n <= total; n++) {
+            say(`Preparing page ${n} of ${total}…`, 60000);
+            const p = await pdf.getPage(n),
+              v = p.getViewport({ scale: 2 }),
+              c = await renderPage(p, v);
+            await document.fonts.ready;
+            const pageEdits = edits.filter((e) => e.page === n);
+            if (pageEdits.length) {
+              const clean = document.createElement("canvas");
+              clean.width = c.width;
+              clean.height = c.height;
+              clean.getContext("2d").drawImage(c, 0, 0);
+              paintEdits(c.getContext("2d"), pageEdits, 2, clean);
+            }
+            const data = await out.embedPng(c.toDataURL("image/png"));
+            const pg = out.addPage([v.width, v.height]);
+            pg.drawImage(data, {
+              x: 0,
+              y: 0,
+              width: v.width,
+              height: v.height,
+            });
+          }
+          const blob = new Blob([await out.save()], {
+              type: "application/pdf",
+            }),
+            url = URL.createObjectURL(blob),
+            a = document.createElement("a");
+          a.href = url;
+          a.download = "edited-document.pdf";
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          say("Your edited PDF has downloaded");
+        } catch (e) {
+          console.error(e);
+          say("Could not export the PDF. Try fewer pages or a smaller file.");
+        } finally {
+          btn.disabled = !pdf;
+        }
+      };
+      window.addEventListener("resize", () => {
+        if (!pdf) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => draw(), 220);
+      });
+    </script>
+  </body>
+</html>
